@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Facility Planning Game</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- ═══════════════ MENU SCREEN ═══════════════ -->
+<div id="screen-menu">
+  <div class="menu-card">
+    <h1 class="menu-title">FACILITY<br>PLANNING GAME</h1>
+    <p class="menu-tagline">Master Industrial Line Balancing</p>
+    <div class="menu-rules">
+      <div class="rule-card">
+        <div class="rule-icon">🏭</div>
+        <div class="rule-title">Build Your Factory</div>
+        <div class="rule-body">3 Regions · 3 Machine Types<br>Blender → Packer → Labeler</div>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon">⚖️</div>
+        <div class="rule-title">Balance the Line</div>
+        <div class="rule-body">R1 ≤ R2 ≤ R3 throughput<br>Overflow is discarded</div>
+      </div>
+      <div class="rule-card">
+        <div class="rule-icon">🎲</div>
+        <div class="rule-title">Survive Events</div>
+        <div class="rule-body">6 Shifts × 1 minute<br>5 random events to manage</div>
+      </div>
+    </div>
+    <button id="btn-menu-start" class="btn-primary">▶  START GAME</button>
+    <p class="menu-footer">20 Tokens · 8 Workers · 6 Minutes · 6 Shifts</p>
+  </div>
+</div>
+
+<!-- ═══════════════ GAME SCREEN ═══════════════ -->
+<div id="screen-game" hidden>
+
+  <header id="game-header">
+    <div class="header-left">
+      <span id="phase-label">SETUP PHASE</span>
+      <button type="button" id="btn-quick-guide" class="btn-quick-guide">Quick Guide</button>
+    </div>
+    <div id="timer-wrap">
+      <span id="timer-display" class="timer-ok">SETUP</span>
+      <span id="shift-label">Shift 0 / 6</span>
+    </div>
+    <span class="header-hint">NEW items = 100% refund · Committed items = 50% sell · Right-click for options</span>
+  </header>
+
+  <div id="game-body">
+
+    <!-- ── SHOP PANEL ── -->
+    <aside id="shop-panel">
+      <div class="panel-title">FACILITY SHOP</div>
+      <div class="token-bar">🪙 <span id="token-count">20.0</span> Tokens</div>
+
+      <div class="sec-label">MACHINES (2×2)</div>
+      <div class="shop-items">
+        <button class="shop-btn" data-mode="blender">
+          <div class="sb-icon" style="background:#1565c0">BL</div>
+          <div class="sb-text">
+            <div class="sb-name">Blender</div>
+            <div class="sb-sub">Region 1 · 1T · 3/4/6 /s</div>
+          </div>
+        </button>
+        <button class="shop-btn" data-mode="packer">
+          <div class="sb-icon" style="background:#bf360c">PK</div>
+          <div class="sb-text">
+            <div class="sb-name">Packer</div>
+            <div class="sb-sub">Region 2 · 1T · 3/4/6 /s</div>
+          </div>
+        </button>
+        <button class="shop-btn" data-mode="labeler">
+          <div class="sb-icon" style="background:#6a1b9a">LB</div>
+          <div class="sb-text">
+            <div class="sb-name">Labeler</div>
+            <div class="sb-sub">Region 3 · 1T · 3/4/6 /s</div>
+          </div>
+        </button>
+        <button class="shop-btn" data-mode="qa">
+          <div class="sb-icon" style="background:#1b5e20">QA</div>
+          <div class="sb-text">
+            <div class="sb-name">QA Area</div>
+            <div class="sb-sub">Region 3 · 1T · 2×2</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="sec-label">CONVEYORS (1×3)</div>
+      <div class="shop-items">
+        <button class="shop-btn" data-mode="conveyorH">
+          <div class="sb-icon" style="background:#37474f;font-size:20px">↔</div>
+          <div class="sb-text">
+            <div class="sb-name">Conveyor ↔</div>
+            <div class="sb-sub">1T · horizontal (3 wide)</div>
+          </div>
+        </button>
+        <button class="shop-btn" data-mode="conveyorV">
+          <div class="sb-icon" style="background:#546e7a;font-size:20px">↕</div>
+          <div class="sb-text">
+            <div class="sb-name">Conveyor ↕</div>
+            <div class="sb-sub">1T · vertical (3 tall)</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="sec-label">WORKERS <span id="worker-count-label">(8 free)</span></div>
+      <div class="worker-mode-row">
+        <button class="mode-btn active" id="btn-op-mode">Operator</button>
+        <button class="mode-btn" id="btn-tr-mode">Transporter</button>
+      </div>
+      <div id="worker-tokens"></div>
+      <p class="worker-hint" id="worker-hint-text">Click a worker, then click a machine.</p>
+      <button id="btn-unassign-all" class="btn-secondary">Unassign All Workers</button>
+
+      <div class="divider"></div>
+      <button id="btn-action" class="btn-action">▶ START SHIFT 1</button>
+    </aside>
+
+    <!-- ── GRID AREA (horizontal layout: left-to-right flow) ── -->
+    <div id="grid-area">
+
+      <!-- Region labels row — sits above grid + entry/exit spacers -->
+      <div id="region-label-row">
+        <div class="rl-spacer"></div>
+        <div class="reg-label r1-lbl">R1 — Pre-Assembly</div>
+        <div class="reg-label r2-lbl">R2 — Assembly</div>
+        <div class="reg-label r3-lbl">R3 — Finishing</div>
+        <div class="rl-spacer"></div>
+      </div>
+
+      <!-- Grid row: ENTRY | game-grid | EXIT -->
+      <div id="grid-row">
+
+        <!-- ENTRY area (left side, 1 col × full height) -->
+        <div id="begin-area" title="ENTRY — Click to assign a Transporter from here to a Blender, or run a Conveyor touching column 1">
+          <span class="zone-icon">▶</span>
+          <span class="zone-text">ENTRY</span>
+        </div>
+
+        <!-- Game grid -->
+        <div id="grid-wrapper">
+          <div id="game-grid"><!-- cells built by JS --></div>
+          <div id="entity-layer"></div>
+          <div id="preview-layer"></div>
+          <div id="overlay-layer"></div>
+        </div>
+
+        <!-- EXIT area (right side, 1 col × full height) -->
+        <div id="end-area" title="EXIT — Click to assign a Transporter from a Labeler to here, or run a Conveyor touching column 21">
+          <span class="zone-text">EXIT</span>
+          <span class="zone-icon">▶</span>
+        </div>
+
+      </div><!-- /grid-row -->
+    </div><!-- /grid-area -->
+
+    <!-- ── DASHBOARD ── -->
+    <div id="dashboard">
+      <div class="panel-title">LIVE DASHBOARD</div>
+
+      <div class="dash-block">
+        <div class="dash-row"><span class="dl">Phase</span><span id="dash-phase">SETUP</span></div>
+        <div class="dash-row"><span class="dl">Tokens</span><span id="dash-tokens" class="gold">20.0 T</span></div>
+        <div class="dash-row"><span class="dl">Workers</span><span id="dash-workers">0 assigned, 8 free</span></div>
+      </div>
+
+      <div class="sec-label">LIVE SCORING</div>
+      <div class="live-score-block">
+        <div class="live-row">
+          <span class="live-label">Flow Rate</span>
+          <span id="live-rate" class="live-val rate">0.0/s</span>
+        </div>
+        <div class="live-row">
+          <span class="live-label">Total Throughput</span>
+          <span id="live-throughput" class="live-val green">0.0</span>
+        </div>
+        <div class="live-row">
+          <span class="live-label">Current Score</span>
+          <span id="live-score" class="live-val gold">0.0</span>
+        </div>
+      </div>
+
+      <div class="sec-label">PRODUCTION CHAIN</div>
+      <div id="chain-status">
+        <div class="chain-row">
+          <div class="chain-node" id="cn-entry">ENTRY<br><span>✗ no link</span></div>
+          <div class="chain-arrow bad" id="ca-r1">✗</div>
+          <div class="chain-node" id="cn-r1">R1<br><span>0 thru</span></div>
+          <div class="chain-arrow bad" id="ca-r2">✗</div>
+          <div class="chain-node" id="cn-r2">R2<br><span>0 thru</span></div>
+          <div class="chain-arrow bad" id="ca-r3">✗</div>
+          <div class="chain-node" id="cn-r3">R3<br><span>0 thru</span></div>
+          <div class="chain-arrow bad" id="ca-exit">✗</div>
+          <div class="chain-node" id="cn-exit">EXIT<br><span>✗ no link</span></div>
+        </div>
+        <div id="chain-label" class="chain-offline">⛔ OFFLINE — build chain: ENTRY→R1→R2→R3→EXIT</div>
+      </div>
+
+      <div class="sec-label">THROUGHPUT</div>
+      <div id="dash-r1" class="dash-thr r1-color">R1 Pre-Assembly:  0</div>
+      <div id="dash-r2" class="dash-thr r2-color">R2 Assembly:      0</div>
+      <div id="dash-r3" class="dash-thr r3-color">R3 Finishing:     0</div>
+
+      <div class="sec-label">VALIDATION</div>
+      <div id="dash-validation"><p class="v-ok">✓ Layout looks valid</p></div>
+
+      <div class="divider"></div>
+
+      <div class="sec-label">SHIFT HISTORY</div>
+      <div id="dash-history"></div>
+    </div>
+
+  </div><!-- /game-body -->
+
+  <!-- Resume prompt (shown after event is resolved) -->
+  <div id="resume-prompt" hidden>
+    <div class="resume-card">
+      <span>Event resolved — adjust layout for <strong id="resume-shift-num">Shift 2</strong>, then resume.</span>
+      <button id="btn-resume" class="btn-primary">▶ RESUME GAME</button>
+    </div>
+  </div>
+
+</div><!-- /screen-game -->
+
+<!-- ═══════════════ END SCREEN ═══════════════ -->
+<div id="screen-end" hidden>
+  <div class="end-card">
+    <h1 class="end-title">GAME OVER — FINAL RESULTS</h1>
+
+    <div class="final-score-box">
+      <div class="fs-label">FINAL SCORE</div>
+      <div id="final-score-val" class="fs-val">—</div>
+    </div>
+
+    <div class="final-metrics">
+      <div class="fm"><div id="final-throughput-val" class="fm-val green">—</div><div class="fm-lbl">Total Throughput</div></div>
+      <div class="fm"><div id="final-distance-val"   class="fm-val orange">—</div><div class="fm-lbl">Total Distance Penalty</div></div>
+      <div class="fm"><div id="final-tokens-val"     class="fm-val gold">—</div><div class="fm-lbl">Tokens Remaining</div></div>
+    </div>
+
+    <h2 class="sec-label" style="margin-top:24px">SHIFT BREAKDOWN</h2>
+    <div class="table-wrap">
+      <table id="history-table">
+        <thead>
+          <tr>
+            <th>Shift</th><th>Throughput</th><th>Distance</th><th>Score</th>
+            <th>Tokens</th><th>QA</th><th>Line Balance Warning</th>
+          </tr>
+        </thead>
+        <tbody id="history-table-body"></tbody>
+      </table>
+    </div>
+
+    <p class="formula-note">Formula: Shift Score = (Rate × 60) − (Transporter Cells × Rate × 3) &nbsp;·&nbsp; Tie-breaker: most remaining Tokens</p>
+    <button id="btn-play-again" class="btn-primary" style="margin-top:16px">↩ PLAY AGAIN</button>
+  </div>
+</div>
+
+<!-- ═══════════════ EVENT MODAL ═══════════════ -->
+<div id="event-modal" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="ev-icon">⚡</span>
+      <span class="ev-title">Event Name</span>
+    </div>
+    <p class="ev-desc">Description goes here.</p>
+    <div class="ev-choices"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ QUICK GUIDE ═══════════════ -->
+<div id="guide-modal" hidden>
+  <div class="modal-backdrop"></div>
+  <div class="modal-card guide-modal-card">
+    <div class="modal-header guide-modal-header">
+      <span class="ev-icon">📘</span>
+      <span class="ev-title">How to Play</span>
+      <button type="button" id="btn-guide-close" class="guide-close">&times;</button>
+    </div>
+    <div class="guide-body">
+      <p class="guide-line"><strong>The Goal:</strong> Build an efficient factory line from <code>ENTRY → R1 → R2 → R3 → EXIT</code>. Maximize your throughput while minimizing the distance materials have to travel.</p>
+      <p class="guide-line"><strong>The Flow:</strong> Blenders (R1) feed Packers (R2), which feed Labelers (R3). You must have at least one of each to complete a chain.</p>
+      <p class="guide-line"><strong>Workers:</strong> You need 1 Operator to run a machine. Use free workers as &quot;Transporters&quot; to carry goods between machines, but they must walk <em>around</em> obstacles.</p>
+      <p class="guide-line"><strong>Conveyors:</strong> Conveyors move goods automatically without distance penalties, but they block worker movement.</p>
+      <p class="guide-line"><strong>Quality Assurance (QA):</strong> Routing your final product through the QA Area ensures 100% throughput. Skipping it applies a 10% penalty to that line&apos;s flow.</p>
+      <p class="guide-line"><strong>Pro-Tip (Line Balancing):</strong> Watch your bottlenecks! If R1 produces 6 units/sec, but R2 can only process 3 units/sec, the extra material is discarded. Balance your upgrades!</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ CONTEXT MENU ═══════════════ -->
+<div id="context-menu" hidden></div>
+
+<!-- ═══════════════ TOAST ═══════════════ -->
+<div id="toast"></div>
+
+<!-- Scripts (no Phaser) -->
+<script src="js/config.js"></script>
+<script src="js/gameState.js"></script>
+<script src="js/pathfinder.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/eventManager.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
